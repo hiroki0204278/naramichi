@@ -147,6 +147,15 @@ section>h2{margin-bottom:12px}
 #dlg.on{display:grid}
 #dlg>div{background:var(--bg);border-radius:20px;padding:20px;max-width:380px;width:100%}
 #dlg p{margin:0 0 16px}
+#pkBtn{display:none;min-height:44px;border-radius:14px;background:var(--bg);font-weight:700;box-shadow:0 4px 14px #0003}
+#pkBtn.on{display:block}
+#pocket{position:fixed;inset:0;z-index:5000;background:#000;color:#3a3a3a;display:none;flex-direction:column;align-items:center;justify-content:center;gap:6px;touch-action:none;user-select:none;-webkit-user-select:none;padding:24px 24px calc(40px + var(--safe-b))}
+#pocket.on{display:flex}
+#pocket .pd{font-family:var(--num);font-weight:700;font-size:64px;line-height:1}
+#pocket .pt{font-family:var(--num);font-weight:700;font-size:28px}
+#pocket .ph{font-size:12px;text-align:center;max-width:300px;margin-top:16px;color:#2c2c2c}
+#slide{position:absolute;left:24px;right:24px;bottom:calc(40px + var(--safe-b));height:64px;border-radius:99px;background:#111;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#444}
+#knob{position:absolute;left:4px;top:4px;width:56px;height:56px;border-radius:50%;background:#2a2a2a;display:grid;place-items:center;color:#777;font-size:22px}
 #toast{position:fixed;left:50%;bottom:calc(84px + var(--safe-b));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:700;z-index:4000;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
 #toast.on{opacity:1}
 .leaflet-container{font:inherit;background:var(--card)}
@@ -169,6 +178,7 @@ section>h2{margin-bottom:12px}
   <button class="fab" id="recenter" style="top:calc(170px + var(--safe-t))" aria-label="現在地に戻る"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
   <div class="dock">
     <div class="modes" role="group" aria-label="運動の種類" id="modes"></div>
+    <button id="pkBtn">ポケットモード（画面を真っ黒にしてロック）</button>
     <div class="ctrl" id="ctrl"></div>
   </div>
 </main>
@@ -279,6 +289,13 @@ section>h2{margin-bottom:12px}
 
 <div id="dlg" role="alertdialog" aria-modal="true"><div><p id="dlgMsg"></p><div class="row" style="justify-content:flex-end"><button class="btn" id="dlgNo">やめる</button><button class="btn p" id="dlgYes">OK</button></div></div></div>
 <div id="toast" role="status"></div>
+<div id="pocket" role="dialog" aria-label="ポケットモード">
+  <div>ポケットモード ・ 記録中</div>
+  <div class="pd" id="pD">0.00</div><div>km</div>
+  <div class="pt" id="pT">0:00:00</div>
+  <div class="ph">画面は点いたままなので位置を取り続けます。それでも画面が消えてしまう場合は、iPhone の「設定 → 画面表示と明るさ → 自動ロック」を「なし」にしてください。</div>
+  <div id="slide" aria-label="右へスライドして解除"><span>右へスライドして解除</span><div id="knob">›</div></div>
+</div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -313,7 +330,7 @@ const fmtP=(ms,m)=>{if(m<50||!ms)return `--'--"`;const s=Math.round(ms/1000/(m/1
 const fmtV=(ms,m)=>m<50||!ms?'--':(m/1000/(ms/3600000)).toFixed(1);
 const km=m=>(m/1000).toFixed(2);
 const stepsOf=(m,t)=>TYPES[t].stride?Math.round(m/((TYPES[t].stride==='walk'?cfg.walk:cfg.run)/100)):null;
-const maxV=r=>{let mx=0;for(const s of r.segs){let j=0;for(let i=1;i<s.length;i++){while(s[i][2]-s[j][2]>30000)j++;const dt=(s[i][2]-s[j][2])/1000;if(dt>=10)mx=Math.max(mx,segDist([s.slice(j,i+1)])/dt)}}return mx?(mx*3.6).toFixed(1):'--'};
+const maxV=r=>{let mx=0;for(const s of r.segs){let j=0;for(let i=1;i<s.length;i++){if(s[i][3])j=i;while(s[i][2]-s[j][2]>30000)j++;const dt=(s[i][2]-s[j][2])/1000;if(dt>=10)mx=Math.max(mx,segDist([s.slice(j,i+1)])/dt)}}return mx?(mx*3.6).toFixed(1):'--'};
 const third=(r)=>TYPES[r.mode].speed?[maxV(r),'最高時速 km/h']:TYPES[r.mode].stride?[stepsOf(r.dist,r.mode).toLocaleString(),'歩数（推定）']:[r.dist?fmtP(r.moving,r.dist):'--','ペース /km'];
 const dkey=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const WD='日月火水木金土';
@@ -373,6 +390,7 @@ function ctrl(){
   $('#hState').textContent=!cur?'待機中':cur.since?'記録中':'一時停止';
   $('#hState').className=cur&&cur.since?'live':'';
   $('#warn').style.display=cur&&cur.since?'block':'none';
+  $('#pkBtn').classList.toggle('on',!!(cur&&cur.since));
 }
 function hud(){
   const d=curDist(),t=moving(),m=cur?cur.mode:cfg.mode,T=TYPES[m];
@@ -382,9 +400,13 @@ function hud(){
 }
 // 直近15秒ほどの移動から今の時速を出す
 function nowV(){if(!cur||!cur.since)return '--';const s=cur.segs[cur.segs.length-1];if(s.length<2||Date.now()-s[s.length-1][2]>20000)return '0';let j=s.length-1;while(j>0&&s[s.length-1][2]-s[j-1][2]<=15000)j--;const dt=(s[s.length-1][2]-s[j][2])/1000;return dt>=3?(segDist([s.slice(j)])/dt*3.6).toFixed(0):'--'}
+// 区間を「実線の部分」と「途切れて直線でつないだ部分」に分ける
+function pieces(s){const solid=[[]],dash=[];s.forEach((p,i)=>{if(p[3]&&i>0){dash.push([[s[i-1][0],s[i-1][1]],[p[0],p[1]]]);solid.push([])}solid[solid.length-1].push([p[0],p[1]])});return{solid,dash}}
+const DASH={color:'#888',weight:4,opacity:.9,dashArray:'2 10',lineCap:'round'};
 function drawTrail(){
   trail.clearLayers();liveLine=null;if(!cur)return;
-  cur.segs.forEach((s,i)=>{const l=L.polyline(s.map(p=>[p[0],p[1]]),{color:TYPES[cur.mode].c,weight:6,opacity:.9}).addTo(trail);if(i===cur.segs.length-1)liveLine=l});
+  cur.segs.forEach((s,i)=>{const{solid,dash}=pieces(s);dash.forEach(d=>L.polyline(d,DASH).addTo(trail));
+    solid.forEach((sp,j)=>{const l=L.polyline(sp,{color:TYPES[cur.mode].c,weight:6,opacity:.9}).addTo(trail);if(i===cur.segs.length-1&&j===solid.length-1)liveLine=l})});
 }
 async function keepAwake(){try{if('wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cur&&cur.since)keepAwake()});
@@ -408,7 +430,18 @@ async function stop(){
   if(wake){wake.release();wake=null}
   drawTrail();ctrl();hud();toast('保存しました');openDetail(r.id);
 }
-function tick(){clearInterval(timer);timer=setInterval(()=>{if(cur)hud()},1000)}
+function tick(){clearInterval(timer);timer=setInterval(()=>{if(cur){hud();if(pocketOn){$('#pD').textContent=km(curDist());$('#pT').textContent=fmtT(moving())}}},1000)}
+let pocketOn=false;
+function pocket(on){pocketOn=on;$('#pocket').classList.toggle('on',on);if(on){keepAwake();$('#pD').textContent=km(curDist());$('#pT').textContent=fmtT(moving());$('#knob').style.transform=''}}
+$('#pkBtn').onclick=()=>pocket(true);
+{ // 右端まで引っぱったときだけ解除（ポケットの中の誤タッチで外れないように）
+  const k=$('#knob'),sl=$('#slide');let x0=null,max=0;
+  k.addEventListener('pointerdown',e=>{x0=e.clientX;max=sl.clientWidth-64;k.setPointerCapture(e.pointerId)});
+  k.addEventListener('pointermove',e=>{if(x0===null)return;const dx=Math.max(0,Math.min(max,e.clientX-x0));k.style.transform='translateX('+dx+'px)'});
+  k.addEventListener('pointerup',e=>{if(x0===null)return;const dx=e.clientX-x0;x0=null;if(dx>=max*.92)pocket(false);else k.style.transform=''});
+  k.addEventListener('pointercancel',()=>{x0=null;k.style.transform=''});
+  $('#pocket').addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+}
 
 let lastSaved=0;
 function onPos(lat,lng,acc){
@@ -421,13 +454,17 @@ function onPos(lat,lng,acc){
   if(!cur||!cur.since||acc>35)return;
   const seg=cur.segs[cur.segs.length-1],now=Date.now(),p=[+lat.toFixed(6),+lng.toFixed(6),now];
   const last=seg[seg.length-1];
-  if(last){const d=hav(last,p),dt=(now-last[2])/1000;if(d<4)return;if(dt>0&&d/dt>TYPES[cur.mode].vmax*1.5)return}
+  let gap=false;
+  // 30秒以上あいて30m以上離れていたら、画面が消えるなどで途切れたとみなし、印(4番目=1)をつけて直線でつなぐ
+  if(last){const d=hav(last,p),dt=(now-last[2])/1000;if(d<4)return;if(dt>0&&d/dt>TYPES[cur.mode].vmax*1.5)return;
+    if(dt>=30&&d>=30){gap=true;p.push(1)}}
   seg.push(p);save(K.cur,cur);
-  if(liveLine)liveLine.addLatLng([p[0],p[1]]);else drawTrail();
+  if(gap){drawTrail();toast('位置が取れなかった '+fmtMin(now-last[2])+' を直線でつなぎました')}
+  else if(liveLine)liveLine.addLatLng([p[0],p[1]]);else drawTrail();
   hud();
 }
 const SIM=new URLSearchParams(location.search).has('sim');
-if(SIM){const c=(new URLSearchParams(location.search).get('sim')||'35.6812,139.7671').split(',').map(Number);let a=0;setInterval(()=>{a+=0.012;onPos(c[0]+0.004*Math.sin(a),c[1]+0.006*Math.cos(a)-0.006,8)},1000);toast('シミュレーションモード')}
+if(SIM){const c=(new URLSearchParams(location.search).get('sim')||'35.6812,139.7671').split(',').map(Number);let a=0;setInterval(()=>{a+=0.012;onPos(c[0]+0.004*Math.sin(a),c[1]+0.006*Math.cos(a)-0.006,8)},1000);toast('シミュレーションモード');window.__sim={onPos,get cur(){return cur}}}
 let watchId=null,denied=false;
 const gpsErr=e=>{denied=e.code===1;const g=$('#gps');g.textContent=denied?'位置情報が許可されていません ›':'GPS を取得できません ›';g.className='gps bad'};
 function startWatch(){if(!navigator.geolocation)return;if(watchId!==null)navigator.geolocation.clearWatch(watchId);
@@ -460,11 +497,13 @@ function drawRoute(r){
   const so=[...sp].sort((a,b)=>a-b),lo=so[Math.floor(so.length*.1)]||0,hi=so[Math.floor(so.length*.9)]||1;
   let k=0;
   r.segs.forEach(s=>{for(let i=1;i<s.length;i++){const f=hi>lo?Math.min(1,Math.max(0,(sp[k]-lo)/(hi-lo))):.5;k++;
-    L.polyline([[s[i-1][0],s[i-1][1]],[s[i][0],s[i][1]]],{color:speedColor(f),weight:6,opacity:.95,lineCap:'round'}).addTo(dLayer)}
+    L.polyline([[s[i-1][0],s[i-1][1]],[s[i][0],s[i][1]]],s[i][3]?DASH:{color:speedColor(f),weight:6,opacity:.95,lineCap:'round'}).addTo(dLayer)}
     s.forEach(p=>all.push([p[0],p[1]]))});
   const pin=(p,c,t)=>{L.marker(p,{icon:L.divIcon({className:'pin',html:t,iconSize:null}),interactive:false}).addTo(dLayer).getElement().style.background=c};
   if(all.length){useBase(dmap,all[0][0],all[0][1]);pin(all[0],'#2f6b3f','S');pin(all[all.length-1],'#e0412b','G');dmap.fitBounds(all,{padding:[30,30]})}
 }
+function gapInfo(r){let n=0,m=0,ms=0;r.segs.forEach(s=>s.forEach((p,i)=>{if(p[3]&&i){n++;m+=hav(s[i-1],p);ms+=p[2]-s[i-1][2]}}));
+  return n?'<p class="small" style="margin:6px 0 0">灰色の点線は、画面が消えるなどで位置が取れなかった部分です（'+n+'か所・計'+fmtMin(ms)+'）。直線でつないで '+km(m)+' km として距離に含めています。実際の道のりはもう少し長い可能性があります。</p>':''}
 function openDetail(id){
   const r=runs.find(x=>x.id===id);if(!r)return;
   const hasMap=r.segs.some(s=>s.length>1),T=TYPES[r.mode];
@@ -481,7 +520,7 @@ function openDetail(id){
       <div><b class="num">${T.speed?fmtV(r.moving,r.dist):fmtP(r.moving,r.dist)}</b><span>${T.speed?'平均時速 km/h':'平均ペース /km'}</span></div>
       <div><b class="num">${tv}</b><span>${tl}</span></div>
     </div>
-    ${hasMap?'<div class="legend">遅い<i></i>速い　線の色は速さ</div>':''}
+    ${hasMap?'<div class="legend">遅い<i></i>速い　線の色は速さ</div>':''}${gapInfo(r)}
     ${sp.length?`<section><h2>1kmごとの${T.speed?'時速':'ペース'}</h2><div class="bars">${sp.map((x,i)=>{const v=x.ms/x.part;return `<div class="bar"><span>${x.part===1000?(i+1)+' km':(x.part/1000).toFixed(1)+' km'}</span><div class="t"><i style="width:${Math.round(v/max*100)}%;background:${T.c}"></i></div><span>${T.speed?fmtV(x.ms,x.part):fmtP(x.ms,x.part)}</span></div>`}).join('')}</div></section>`:''}
     <section><h2>メモ</h2><form class="form" id="memoF"><textarea id="memo" rows="3" placeholder="体調、天気、コースの感想など"></textarea>
       <label>種類<select id="dType">${GPS_TYPES.map(k=>`<option value="${k}"${k===r.mode?' selected':''}>${TYPES[k].n}</option>`).join('')}</select></label>
