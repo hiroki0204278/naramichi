@@ -60,7 +60,8 @@ nav button[aria-current=page]{color:var(--red)}
 .fab{position:absolute;right:12px;z-index:500;width:48px;height:48px;border-radius:50%;background:var(--bg);box-shadow:0 4px 14px #0003;display:grid;place-items:center}
 .fab svg{width:22px;height:22px}
 .gps{position:absolute;left:12px;z-index:500;font-size:12px;font-weight:700;background:var(--bg);padding:4px 10px;border-radius:99px;box-shadow:0 2px 8px #0002}
-.gps.bad{color:var(--red)}
+.gps.bad{color:#fff;background:var(--red)}
+#gpsHelp ol{padding-left:1.3em;margin:8px 0 0}#gpsHelp li{margin-bottom:6px}#gpsHelp h3{margin:22px 0 4px;font-size:17px}
 .warn{position:absolute;left:12px;right:72px;z-index:500;font-size:12px;background:var(--bg);padding:6px 10px;border-radius:10px;box-shadow:0 2px 8px #0002;display:none}
 
 /* ページ */
@@ -163,7 +164,7 @@ section>h2{margin-bottom:12px}
     <div class="stat"><b class="num" id="hPace">--</b><span id="hPaceL">ペース /km</span></div>
     <div class="stat"><b class="num" id="hThird">0</b><span id="hThirdL">歩数（推定）</span></div>
   </div>
-  <div class="gps" id="gps" style="top:calc(176px + var(--safe-t))">GPS 待機中</div>
+  <button class="gps" id="gps" style="top:calc(176px + var(--safe-t))">GPS 待機中</button>
   <div class="warn" id="warn" style="top:calc(210px + var(--safe-t))">記録中は画面を点けたままにしてください。画面を消すと位置が取れなくなります。</div>
   <button class="fab" id="recenter" style="top:calc(170px + var(--safe-t))" aria-label="現在地に戻る"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
   <div class="dock">
@@ -242,7 +243,7 @@ section>h2{margin-bottom:12px}
   <button class="x" id="eClose">← 戻る</button>
   <div class="body">
     <h2 style="font-size:26px;margin-bottom:6px">運動を手入力</h2>
-    <p class="small" style="margin-top:0">GPSを使わない運動（筋トレ、水泳、球技など）や、記録し忘れた日の分をここで入れられます。</p>
+    <p class="small" style="margin-top:0">記録し忘れた日の分や、スマホを持たずに歩いた・走った分をここで入れられます。</p>
     <form class="form" id="eForm">
       <div class="pick" id="ePick" role="group" aria-label="種類"></div>
       <div class="row">
@@ -253,9 +254,26 @@ section>h2{margin-bottom:12px}
         <label>時間（分）<input type="number" id="eMin" min="1" max="1440" inputmode="numeric" required></label>
         <label>距離 km（わかれば）<input type="number" id="eKm" min="0" step="0.01" inputmode="decimal"></label>
       </div>
-      <label>メモ<textarea id="eMemo" rows="2" placeholder="例：部活のサッカー、腕立て30回×3"></textarea></label>
+      <label>メモ<textarea id="eMemo" rows="2" placeholder="例：通学、雨で短め"></textarea></label>
       <div class="row"><button class="btn p" type="submit">保存</button></div>
     </form>
+  </div>
+</div>
+
+<div id="gpsHelp" class="sheet" role="dialog" aria-label="位置情報の許可のしかた">
+  <button class="x" id="hClose">← 戻る</button>
+  <div class="body" style="padding-top:calc(72px + var(--safe-t))">
+    <h2 style="font-size:26px">位置情報をオンにする</h2>
+    <p class="small" id="hMsg" style="margin-top:6px;color:var(--red);font-weight:700"></p>
+    <p style="margin:8px 0 0">一度「許可しない」を選ぶと、ブラウザがそれを覚えるため、アプリからはもう一度聞けません。iPhone の設定で次の3か所を確認してください。</p>
+    <h3>1. iPhone 全体の位置情報</h3>
+    <ol><li>「設定」アプリ →「プライバシーとセキュリティ」→「位置情報サービス」</li><li>いちばん上の「位置情報サービス」をオン</li></ol>
+    <h3>2. ブラウザに位置情報を許可</h3>
+    <ol><li>同じ「位置情報サービス」の画面を下へ。Safari なら「Safari Webサイト」、Chrome なら「Chrome」を開く</li><li>「このAppの使用中」を選ぶ</li><li>「正確な位置情報」をオン（オフだと数百m単位でずれます）</li></ol>
+    <h3>3. このサイトに許可（Safari の場合）</h3>
+    <ol><li>Safari でこのページを開き、アドレスバー左の「ぁあ」（またはページ設定のアイコン）をタップ</li><li>「Webサイトの設定」→「位置情報」を「許可」か「確認」にする</li></ol>
+    <p class="small">ホーム画面に追加したアイコンから開いている場合も、2 の「Safari Webサイト」の設定が使われます。Android の場合は、Chrome のアドレスバー左のアイコン →「権限」→「位置情報」を許可してください。</p>
+    <div class="row" style="margin-top:16px"><button class="btn p" id="hRetry">設定したので、もう一度試す</button></div>
   </div>
 </div>
 
@@ -271,18 +289,14 @@ const TYPES={
   walk:{n:'歩き',c:'#9c6b3a',gps:1,stride:'walk',vmax:4},
   run:{n:'ラン',c:'#e0412b',gps:1,stride:'run',vmax:9},
   bike:{n:'自転車',c:'#2f6fb0',gps:1,vmax:22,speed:1},
-  hike:{n:'登山・ハイク',c:'#5d7a2a',gps:1,stride:'walk',vmax:4},
-  gym:{n:'筋トレ',c:'#7a4fa0'},
-  swim:{n:'水泳',c:'#1b93ad'},
-  sport:{n:'球技・部活',c:'#c27c0e'},
   other:{n:'その他',c:'#6d6760'}};
-const GPS_TYPES=Object.keys(TYPES).filter(k=>TYPES[k].gps);
+const GPS_TYPES=['walk','run','bike'];
 
 /* ---------- 保存（キーは以前の版と同じ。古いデータも読める） ---------- */
 const K={runs:'nm.runs',cur:'nm.cur',cfg:'nm.cfg'};
 const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('保存できませんでした')}};
-const fixRun=r=>{if(r.mode==='jog')r.mode='run';if(!TYPES[r.mode])r.mode='other';r.segs=r.segs||[];return r};
+const fixRun=r=>{if(r.mode==='jog')r.mode='run';if(r.mode==='hike')r.mode='walk';if(!TYPES[r.mode])r.mode='other';r.segs=r.segs||[];return r};
 let runs=load(K.runs,[]).map(fixRun);
 let cfg=Object.assign({walk:70,run:100,mode:'walk',week:150,races:null},load(K.cfg,{}));
 if(!TYPES[cfg.mode]||!TYPES[cfg.mode].gps)cfg.mode='walk';
@@ -377,6 +391,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 function start(){
   if(!navigator.geolocation&&!SIM){toast('この端末では位置情報が使えません');return}
+  if(denied){retryGps();return}
   cur={mode:cfg.mode,start:Date.now(),segs:[[]],acc:0,since:Date.now()};
   if(lastFix&&lastFix.acc<=35)cur.segs[0].push([lastFix.lat,lastFix.lng,Date.now()]);
   save(K.cur,cur);drawTrail();ctrl();keepAwake();tick();follow=true;
@@ -413,7 +428,20 @@ function onPos(lat,lng,acc){
 }
 const SIM=new URLSearchParams(location.search).has('sim');
 if(SIM){const c=(new URLSearchParams(location.search).get('sim')||'35.6812,139.7671').split(',').map(Number);let a=0;setInterval(()=>{a+=0.012;onPos(c[0]+0.004*Math.sin(a),c[1]+0.006*Math.cos(a)-0.006,8)},1000);toast('シミュレーションモード')}
-else if(navigator.geolocation){navigator.geolocation.watchPosition(p=>onPos(p.coords.latitude,p.coords.longitude,p.coords.accuracy),e=>{const g=$('#gps');g.textContent=e.code===1?'位置情報が許可されていません':'GPS を取得できません';g.className='gps bad'},{enableHighAccuracy:true,maximumAge:0,timeout:20000})}
+let watchId=null,denied=false;
+const gpsErr=e=>{denied=e.code===1;const g=$('#gps');g.textContent=denied?'位置情報が許可されていません ›':'GPS を取得できません ›';g.className='gps bad'};
+function startWatch(){if(!navigator.geolocation)return;if(watchId!==null)navigator.geolocation.clearWatch(watchId);
+  watchId=navigator.geolocation.watchPosition(p=>{denied=false;onPos(p.coords.latitude,p.coords.longitude,p.coords.accuracy)},gpsErr,{enableHighAccuracy:true,maximumAge:0,timeout:20000})}
+// 押したらもう一度位置を取りにいき、だめなら設定のしかたを出す
+function retryGps(){if(SIM)return;if(!navigator.geolocation){openHelp('この端末・ブラウザでは位置情報が使えません。');return}
+  $('#gps').textContent='GPS 確認中…';$('#gps').className='gps';
+  navigator.geolocation.getCurrentPosition(p=>{denied=false;$('#gpsHelp').classList.remove('on');onPos(p.coords.latitude,p.coords.longitude,p.coords.accuracy);startWatch();toast('位置情報を取得できました')},
+    e=>{gpsErr(e);openHelp(e.code===1?'いまは位置情報が「許可しない」になっています。':'位置情報は許可されていますが、GPS の電波を受け取れません。屋外や窓の近くで試してください。')},{enableHighAccuracy:true,maximumAge:0,timeout:15000})}
+function openHelp(msg){$('#hMsg').textContent=msg;$('#gpsHelp').classList.add('on')}
+$('#gps').onclick=()=>{if(denied||/取得できません/.test($('#gps').textContent))retryGps();else if(lastFix)toast('GPS は使えています（誤差 ±'+Math.round(lastFix.acc)+'m）');else retryGps()};
+$('#hClose').onclick=()=>$('#gpsHelp').classList.remove('on');
+$('#hRetry').onclick=()=>{$('#gpsHelp').classList.remove('on');setTimeout(retryGps,100)};
+if(!SIM)startWatch();
 $('#recenter').onclick=()=>{follow=true;if(lastFix)map.setView([lastFix.lat,lastFix.lng],17)};
 
 /* ---------- 詳細 ---------- */
@@ -456,7 +484,7 @@ function openDetail(id){
     ${hasMap?'<div class="legend">遅い<i></i>速い　線の色は速さ</div>':''}
     ${sp.length?`<section><h2>1kmごとの${T.speed?'時速':'ペース'}</h2><div class="bars">${sp.map((x,i)=>{const v=x.ms/x.part;return `<div class="bar"><span>${x.part===1000?(i+1)+' km':(x.part/1000).toFixed(1)+' km'}</span><div class="t"><i style="width:${Math.round(v/max*100)}%;background:${T.c}"></i></div><span>${T.speed?fmtV(x.ms,x.part):fmtP(x.ms,x.part)}</span></div>`}).join('')}</div></section>`:''}
     <section><h2>メモ</h2><form class="form" id="memoF"><textarea id="memo" rows="3" placeholder="体調、天気、コースの感想など"></textarea>
-      <label>種類<select id="dType">${Object.keys(TYPES).filter(k=>!hasMap||TYPES[k].gps).map(k=>`<option value="${k}"${k===r.mode?' selected':''}>${TYPES[k].n}</option>`).join('')}</select></label>
+      <label>種類<select id="dType">${GPS_TYPES.map(k=>`<option value="${k}"${k===r.mode?' selected':''}>${TYPES[k].n}</option>`).join('')}</select></label>
       <div class="row"><button class="btn p" type="submit">保存</button>${hasMap?'<button class="btn" type="button" id="gpx">GPX で書き出す</button>':''}<button class="btn d" type="button" id="del">削除</button></div></form></section>`;
   $('#memo').value=r.memo||'';
   $('#memoF').onsubmit=e=>{e.preventDefault();r.memo=$('#memo').value;const ch=r.mode!==$('#dType').value;r.mode=$('#dType').value;save(K.runs,runs);toast('保存しました');renderAll();if(ch)openDetail(r.id)};
@@ -470,10 +498,10 @@ const toGPX=r=>`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creat
 const dl=(name,text,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
 
 /* ---------- 手入力 ---------- */
-let eType='gym';
+let eType='walk';
 function openEntry(){
   const n=new Date();$('#eDate').value=dkey(n);$('#eTime').value=String(n.getHours()).padStart(2,'0')+':00';$('#eMin').value='';$('#eKm').value='';$('#eMemo').value='';
-  $('#ePick').innerHTML=Object.keys(TYPES).map(k=>`<button type="button" data-t="${k}" style="--c:${TYPES[k].c}" aria-pressed="${k===eType}">${TYPES[k].n}</button>`).join('');
+  $('#ePick').innerHTML=GPS_TYPES.map(k=>`<button type="button" data-t="${k}" style="--c:${TYPES[k].c}" aria-pressed="${k===eType}">${TYPES[k].n}</button>`).join('');
   $('#ePick').querySelectorAll('button').forEach(b=>b.onclick=()=>{eType=b.dataset.t;$('#ePick').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
   $('#entry').classList.add('on');
 }
@@ -510,7 +538,7 @@ function renderHist(){
   $('#weeks').innerHTML=ws.map(w=>{const d=new Date(w.s);return `<div class="bar"><span>${d.getMonth()+1}/${d.getDate()}〜</span><div class="t">${Object.keys(w.by).map(k=>`<i style="width:${w.by[k]/mx*100}%;background:${TYPES[k].c}"></i>`).join('')}</div><span>${Math.round(w.t/60000)}分</span></div>`}).join('');
   $('#wkey').innerHTML=used.map(k=>`<span style="--c:${TYPES[k].c}">${TYPES[k].n}</span>`).join('');
   $('#list').innerHTML=rs.length?rs.map(r=>{const T=TYPES[r.mode];return `<button class="item" data-id="${esc(r.id)}">${thumb(r)}<div><div class="d">${r.sample?'<span class="tag">サンプル</span>':''}${tag(r.mode)}${fmtD(r.start)}</div><div class="small">${fmtT(r.moving)}${r.dist?' ・ '+(T.speed?fmtV(r.moving,r.dist)+' km/h':fmtP(r.moving,r.dist)+'/km'):''}${r.memo?' ・ '+esc(r.memo.slice(0,20)):''}</div></div><div style="text-align:right">${r.dist?`<span class="num k">${km(r.dist)}</span><div class="small">km</div>`:`<span class="num k">${Math.round(r.moving/60000)}</span><div class="small">分</div>`}</div></button>`}).join('')
-    :'<div class="empty"><p><b>まだ記録がありません</b></p><p class="small">「記録」タブで種類を選んでスタート。<br>筋トレや水泳などは「＋ 手入力」から入れられます。</p><button class="btn" id="sample2">サンプルを追加して試す</button></div>';
+    :'<div class="empty"><p><b>まだ記録がありません</b></p><p class="small">「記録」タブで種類を選んでスタート。<br>記録し忘れた分は「＋ 手入力」から入れられます。</p><button class="btn" id="sample2">サンプルを追加して試す</button></div>';
   document.querySelectorAll('.item').forEach(b=>b.onclick=()=>openDetail(b.dataset.id));
   $('#sample2')?.addEventListener('click',addSample);
 }
@@ -537,7 +565,7 @@ function renderGoal(){
   $('#streak').textContent=st;
   // 段階（次の大会の距離に合わせる）
   if(!next){$('#stepSec').hidden=true}else{$('#stepSec').hidden=false;$('#stepTitle').textContent=`${distLabel(next.dist)}までの段階`;
-    const best=f=>runs.filter(f).reduce((a,r)=>Math.max(a,r.dist),0),anyB=best(r=>r.mode==='walk'||r.mode==='run'||r.mode==='hike'),runB=best(r=>r.mode==='run');
+    const best=f=>runs.filter(f).reduce((a,r)=>Math.max(a,r.dist),0),anyB=best(r=>r.mode==='walk'||r.mode==='run'),runB=best(r=>r.mode==='run');
     const wDays=new Set(runs.filter(r=>r.start>=t0.getTime()-6*864e5).map(r=>dkey(r.start))).size;
     const S=[['運動する習慣をつける','1週間で5日以上、何か運動する',wDays/5,`直近7日で ${wDays}/5 日`],['30〜40分続けて歩く','一度に 3km 歩く',anyB/3000,`最長 ${km(anyB)} km`]];
     [[3000,'3km'],[5000,'5km'],[10000,'10km'],[21097,'ハーフの距離']].filter(([m])=>m<next.dist*.99).forEach(([m,n])=>S.push([`${n}を走る`,`ランで ${n}`,runB/m,`最長 ${km(runB)} km`]));
@@ -564,14 +592,12 @@ $('#imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=
 /* ---------- サンプル（今いる場所の近くに作る） ---------- */
 function addSample(){
   const base=lastFix?[lastFix.lat,lastFix.lng]:cfg.last||[35.6812,139.7671],out=[];
-  [[1,'walk',3.2,1.35],[2,'bike',8.5,4.8],[3,'run',3.0,2.6],[5,'walk',5.0,1.38],[6,'run',4.2,2.7],[8,'hike',4.5,1.1]].forEach(([ago,mode,dkm,v],j)=>{
+  [[1,'walk',3.2,1.35],[2,'bike',8.5,4.8],[3,'run',3.0,2.6],[5,'walk',5.0,1.38],[6,'run',4.2,2.7],[8,'bike',6.0,5.0]].forEach(([ago,mode,dkm,v],j)=>{
     const st=new Date();st.setDate(st.getDate()-ago);st.setHours(7,10+j*3,0,0);
     const rx=.0025+dkm*.0009,ry=rx*.8,n=Math.round(dkm*1000/12),seg=[];let t=st.getTime(),prev=null,ph=j*1.3;
     for(let i=0;i<=n;i++){const a=ph+i/n*Math.PI*2,w=Math.sin(a*3+j)*.0006;const p=[+(base[0]+ry*Math.sin(a)+w).toFixed(6),+(base[1]+rx*Math.cos(a)-rx).toFixed(6)];
       if(prev)t+=hav(prev,p)/(v*(0.85+0.3*Math.abs(Math.sin(i/9))))*1000;seg.push([p[0],p[1],Math.round(t)]);prev=p}
     out.push({id:'sample-'+st.getTime(),sample:true,mode,start:st.getTime(),end:Math.round(t),segs:[seg],dist:segDist([seg]),moving:Math.round(t)-st.getTime(),memo:''})});
-  [[0,'gym',30,'腕立て・スクワット'],[4,'sport',90,'部活']].forEach(([ago,mode,min,memo])=>{const st=new Date();st.setDate(st.getDate()-ago);st.setHours(17,0,0,0);
-    out.push({id:'sample-m'+st.getTime(),sample:true,manual:true,mode,start:st.getTime(),end:st.getTime()+min*60000,segs:[],dist:0,moving:min*60000,memo})});
   runs=[...runs.filter(r=>!r.sample),...out].sort((a,b)=>b.start-a.start);save(K.runs,runs);renderAll();toast('サンプルを追加しました');
 }
 $('#sample').onclick=addSample;
