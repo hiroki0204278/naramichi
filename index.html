@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#e0412b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>奈良マラソンへの道</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&family=Barlow+Semi+Condensed:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#131211);--ink:light-dark(#1d1b19,#f2eee8);--sub:light-dark(#6d6760,#a49d94);
+--line:light-dark(#e7e2db,#2c2926);--card:light-dark(#f5f2ee,#1d1b19);
+--red:#e0412b;--deer:#9c6b3a;--blue:#4f7fae;
+--num:'Barlow Semi Condensed','Zen Kaku Gothic New',sans-serif;
+--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Zen Kaku Gothic New',system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.view{position:fixed;inset:0 0 calc(64px + var(--safe-b));display:none;overflow-y:auto}
+.view.on{display:block}
+h1,h2{margin:0;line-height:1.1}
+h2{font-size:20px;font-weight:900}
+.num{font-family:var(--num);font-weight:700;font-variant-numeric:tabular-nums}
+.small{font-size:13px;color:var(--sub)}
+
+/* tabs */
+nav{position:fixed;left:0;right:0;bottom:0;height:calc(64px + var(--safe-b));padding-bottom:var(--safe-b);display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);border-top:1px solid var(--line);z-index:1000}
+nav button{display:grid;place-items:center;align-content:center;gap:2px;font-size:12px;color:var(--sub);font-weight:700}
+nav button svg{width:24px;height:24px}
+nav button[aria-current=page]{color:var(--red)}
+
+/* record */
+#v-rec{overflow:hidden}
+#map{position:absolute;inset:0}
+.hud{position:absolute;left:12px;right:12px;top:calc(12px + var(--safe-t));z-index:500;background:var(--bg);border-radius:18px;padding:14px 16px 12px;box-shadow:0 6px 24px #0003;display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:4px 10px}
+.hud .big{grid-column:1/-1;display:flex;align-items:baseline;gap:8px}
+.hud .big b{font-size:clamp(44px,13vw,64px);line-height:1;letter-spacing:-.5px}
+.hud .big span{font-weight:700;color:var(--sub)}
+.hud .big i{margin-left:auto;font-style:normal;font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--card);color:var(--sub)}
+.hud .big i.live{background:var(--red);color:#fff}
+.stat b{display:block;font-size:24px;line-height:1.1}
+.stat span{font-size:12px;color:var(--sub)}
+.dock{position:absolute;left:12px;right:12px;bottom:12px;z-index:500;display:grid;gap:10px}
+.modes{justify-self:center;display:flex;background:var(--bg);border-radius:99px;padding:4px;box-shadow:0 4px 16px #0003}
+.modes button{min-height:40px;padding:0 18px;border-radius:99px;font-weight:700;color:var(--sub)}
+.modes button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ctrl{display:flex;gap:10px}
+.ctrl button{flex:1;min-height:64px;border-radius:18px;font-size:19px;font-weight:900;box-shadow:0 6px 20px #0003}
+.go{background:var(--red);color:#fff}
+.pause{background:var(--ink);color:var(--bg)}
+.stop{background:var(--bg);color:var(--red);border:2px solid var(--red)!important}
+.fab{position:absolute;right:12px;z-index:500;width:48px;height:48px;border-radius:50%;background:var(--bg);box-shadow:0 4px 14px #0003;display:grid;place-items:center}
+.fab svg{width:22px;height:22px}
+.gps{position:absolute;left:12px;z-index:500;font-size:12px;font-weight:700;background:var(--bg);padding:4px 10px;border-radius:99px;box-shadow:0 2px 8px #0002}
+.gps.bad{color:var(--red)}
+
+/* pages */
+.page{max-width:760px;margin:0 auto;padding:calc(20px + var(--safe-t)) 16px 32px}
+.page>header{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:16px}
+.page>header h1{font-size:clamp(28px,7vw,38px);font-weight:900}
+section{margin-top:28px}
+section>h2{margin-bottom:12px}
+.band{background:var(--red);color:#fff;border-radius:20px;padding:20px}
+.band .num{font-size:clamp(56px,18vw,96px);line-height:.95}
+.band .small{color:#fff;opacity:.85}
+.tot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.tot div{background:var(--card);border-radius:14px;padding:12px}
+.tot b{display:block;font-size:26px;line-height:1.1}
+
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:4.5em 1fr 4.2em;align-items:center;gap:8px;font-size:13px}
+.bar .t{height:18px;background:var(--card);border-radius:6px;overflow:hidden}
+.bar .t i{display:block;height:100%;background:var(--red);border-radius:6px}
+.bar .t i.w{background:var(--deer)}
+.bar span:last-child{text-align:right;font-family:var(--num);font-weight:700;font-size:15px}
+
+.list{display:grid;gap:10px}
+.item{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:10px 14px 10px 10px;text-align:left;width:100%}
+.item svg{width:64px;height:64px;background:var(--bg);border-radius:10px}
+.item .d{font-size:13px;color:var(--sub)}
+.item .k{font-size:26px;line-height:1}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--deer);color:#fff;margin-right:4px;vertical-align:2px}
+.tag.run{background:var(--red)}.tag.jog{background:var(--blue)}.tag.s{background:var(--sub)}
+.empty{text-align:center;padding:40px 16px;background:var(--card);border-radius:20px}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;font-weight:700;background:var(--card)}
+.btn.p{background:var(--red);color:#fff}
+.btn.d{color:var(--red)}
+
+/* calendar */
+.cal{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,auto);grid-auto-columns:minmax(14px,26px);gap:3px;overflow-x:auto}
+.cal i{width:100%;aspect-ratio:1;min-width:14px;border-radius:3px;background:var(--card)}
+.cal i.l1{background:#f3b9ae}.cal i.l2{background:#ea7b67}.cal i.l3{background:var(--red)}
+.cal i.today{outline:2px solid var(--ink);outline-offset:-1px}
+
+.steps{display:grid;gap:8px;counter-reset:s}
+.step{display:grid;grid-template-columns:36px 1fr;gap:12px;align-items:center;padding:12px;border-radius:14px;background:var(--card)}
+.step::before{counter-increment:s;content:counter(s);width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:900;border:2px solid var(--line)}
+.step.done::before{content:'✓';background:var(--red);border-color:var(--red);color:#fff}
+.step.now{outline:2px solid var(--red)}
+.step b{display:block}
+.step .pg{height:6px;background:var(--bg);border-radius:9px;margin-top:6px;overflow:hidden}
+.step .pg i{display:block;height:100%;background:var(--red)}
+
+.form{display:grid;gap:12px}
+.form label{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--sub)}
+.form input,.form textarea{font-size:16px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+
+/* detail */
+#detail{position:fixed;inset:0;z-index:2000;background:var(--bg);display:none;flex-direction:column}
+#detail.on{display:flex}
+#dmap{height:52vh;flex:none}
+#detail .body{flex:1;overflow-y:auto;padding:16px 16px calc(24px + var(--safe-b))}
+#detail .x{position:absolute;top:calc(12px + var(--safe-t));left:12px;z-index:600;height:44px;padding:0 16px;border-radius:99px;background:var(--bg);font-weight:700;box-shadow:0 4px 14px #0003}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.grid div{background:var(--card);border-radius:14px;padding:10px 12px}
+.grid b{display:block;font-size:26px;line-height:1.1}
+.grid span{font-size:12px;color:var(--sub)}
+.legend{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub);margin-top:10px}
+.legend i{flex:1;max-width:160px;height:8px;border-radius:9px;background:linear-gradient(90deg,#4f7fae,#e6a23c,#e0412b)}
+
+/* dialog */
+#dlg{position:fixed;inset:0;z-index:3000;background:#0007;display:none;place-items:center;padding:16px}
+#dlg.on{display:grid}
+#dlg>div{background:var(--bg);border-radius:20px;padding:20px;max-width:380px;width:100%}
+#dlg p{margin:0 0 16px}
+#toast{position:fixed;left:50%;bottom:calc(84px + var(--safe-b));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:700;z-index:4000;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+#toast.on{opacity:1}
+.leaflet-container{font:inherit;background:var(--card)}
+.pin{width:22px!important;height:22px!important;margin:-11px 0 0 -11px!important;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 4px #0006;display:grid;place-items:center;color:#fff;font-size:11px;font-weight:900}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- 記録 -->
+<main id="v-rec" class="view on" aria-label="記録">
+  <div id="map"></div>
+  <div class="hud">
+    <div class="big"><b class="num" id="hDist">0.00</b><span>km</span><i id="hState">待機中</i></div>
+    <div class="stat"><b class="num" id="hTime">0:00:00</b><span>時間</span></div>
+    <div class="stat"><b class="num" id="hPace">--'--"</b><span>ペース /km</span></div>
+    <div class="stat"><b class="num" id="hSteps">0</b><span>歩数（推定）</span></div>
+  </div>
+  <div class="gps" id="gps" style="top:calc(176px + var(--safe-t))">GPS 待機中</div>
+  <button class="fab" id="recenter" style="top:calc(170px + var(--safe-t))" aria-label="現在地に戻る"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+  <div class="dock">
+    <div class="modes" role="group" aria-label="種類">
+      <button data-mode="walk" aria-pressed="true">散歩</button>
+      <button data-mode="jog" aria-pressed="false">ジョグ</button>
+      <button data-mode="run" aria-pressed="false">ラン</button>
+    </div>
+    <div class="ctrl" id="ctrl"></div>
+  </div>
+</main>
+
+<!-- 履歴 -->
+<main id="v-hist" class="view" aria-label="履歴">
+  <div class="page">
+    <header><h1>履歴</h1><span class="small" id="histCount"></span></header>
+    <div class="tot" id="tot"></div>
+    <section><h2>週ごとの距離</h2><div class="bars" id="weeks"></div></section>
+    <section><h2>記録一覧</h2><div class="list" id="list"></div></section>
+  </div>
+</main>
+
+<!-- 目標 -->
+<main id="v-goal" class="view" aria-label="目標">
+  <div class="page">
+    <header><h1>目標</h1></header>
+    <div class="band">
+      <div class="small" id="raceName">奈良マラソン</div>
+      <div><span class="num" id="days">--</span> <b>日</b></div>
+      <div class="small" id="raceDate"></div>
+    </div>
+    <section><h2>歩いた日・走った日</h2><div class="cal" id="cal"></div><p class="small">直近16週。色が濃いほど長い距離。連続 <b id="streak">0</b> 日</p></section>
+    <section><h2>フルマラソンまでの段階</h2><div class="steps" id="steps"></div></section>
+    <section><h2>設定</h2>
+      <form class="form" id="cfgForm">
+        <label>目標の大会名<input id="cName" maxlength="40"></label>
+        <label>大会日（公式発表で確認してください）<input type="date" id="cDate"></label>
+        <div class="row">
+          <label style="flex:1">歩くときの歩幅 cm<input type="number" id="cWalk" min="30" max="150" inputmode="numeric"></label>
+          <label style="flex:1">走るときの歩幅 cm<input type="number" id="cRun" min="50" max="200" inputmode="numeric"></label>
+        </div>
+        <div class="row"><button class="btn p" type="submit">保存</button></div>
+      </form>
+    </section>
+    <section><h2>データ</h2>
+      <p class="small">記録はこの端末のブラウザ内に保存されます。機種変更やブラウザのデータ消去に備えて、ときどき書き出しておくと安心です。</p>
+      <div class="row">
+        <button class="btn" id="exp">バックアップを書き出す</button>
+        <label class="btn" style="display:grid;place-items:center">読み込む<input type="file" id="imp" accept=".json,application/json" hidden></label>
+        <button class="btn" id="sample">サンプルを追加</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<nav aria-label="メニュー">
+  <button data-v="rec" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>記録</button>
+  <button data-v="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>履歴</button>
+  <button data-v="goal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>目標</button>
+</nav>
+
+<div id="detail" role="dialog" aria-label="記録の詳細">
+  <button class="x" id="dClose">← 戻る</button>
+  <div id="dmap"></div>
+  <div class="body" id="dBody"></div>
+</div>
+
+<div id="dlg" role="alertdialog" aria-modal="true"><div><p id="dlgMsg"></p><div class="row" style="justify-content:flex-end"><button class="btn" id="dlgNo">やめる</button><button class="btn p" id="dlgYes">OK</button></div></div></div>
+<div id="toast" role="status"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{
+/* ---------- 保存 ---------- */
+const K={runs:'nm.runs',cur:'nm.cur',cfg:'nm.cfg'};
+const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('保存できませんでした')}};
+let runs=load(K.runs,[]);
+let cfg=Object.assign({name:'奈良マラソン',date:'2027-12-12',walk:70,run:100,mode:'walk'},load(K.cfg,{}));
+
+/* ---------- ユーティリティ ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const R=6371e3,rad=x=>x*Math.PI/180;
+const hav=(a,b)=>{const dLa=rad(b[0]-a[0]),dLo=rad(b[1]-a[1]);const h=Math.sin(dLa/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const fmtT=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/3600)+':'+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const fmtP=(ms,m)=>{if(m<50||!ms)return `--'--"`;const s=Math.round(ms/1000/(m/1000));if(s>5999)return `--'--"`;return Math.floor(s/60)+"'"+String(s%60).padStart(2,'0')+'"'};
+const km=m=>(m/1000).toFixed(2);
+const steps=(m,mode)=>Math.round(m/((mode==='walk'?cfg.walk:cfg.run)/100));
+const MODE={walk:'散歩',jog:'ジョグ',run:'ラン'};
+const dkey=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmtD=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()}（${'日月火水木金土'[d.getDay()]}） ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`};
+let tt;const toast=m=>{const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2200)};
+const ask=(msg,yes='OK')=>new Promise(r=>{$('#dlgMsg').textContent=msg;$('#dlgYes').textContent=yes;$('#dlg').classList.add('on');
+  const done=v=>{$('#dlg').classList.remove('on');$('#dlgYes').onclick=$('#dlgNo').onclick=null;r(v)};
+  $('#dlgYes').onclick=()=>done(true);$('#dlgNo').onclick=()=>done(false);$('#dlgYes').focus()});
+const segDist=segs=>segs.reduce((s,seg)=>{for(let i=1;i<seg.length;i++)s+=hav(seg[i-1],seg[i]);return s},0);
+
+/* ---------- 地図 ---------- */
+const tiles=()=>{
+  const at='<a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院</a>';
+  return {
+    '地理院 標準':L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png',{maxZoom:18,attribution:at}),
+    '地理院 淡色':L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',{maxZoom:18,attribution:at}),
+    '航空写真':L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg',{maxZoom:18,attribution:at}),
+    'OpenStreetMap':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'})
+  }};
+// 日本の範囲内なら国土地理院、外なら OpenStreetMap
+const inJapan=(lat,lng)=>lat>20&&lat<46&&lng>122&&lng<154;
+const mkMap=(id)=>{
+  const c=cfg.last||[35.68,139.76];
+  const m=L.map(id,{zoomControl:false,preferCanvas:true}).setView(c,cfg.last?16:5);
+  const t=tiles();m._t=t;(inJapan(c[0],c[1])?t['地理院 淡色']:t['OpenStreetMap']).addTo(m);
+  L.control.layers(t,null,{position:'bottomright'}).addTo(m);return m};
+// 地理院地図は日本国外が空白になるので、国外では OpenStreetMap に切り替える
+const useBase=(m,lat,lng)=>{const osm=m._t['OpenStreetMap'];
+  if(!inJapan(lat,lng)&&!m.hasLayer(osm)){Object.values(m._t).forEach(l=>m.removeLayer(l));osm.addTo(m)}};
+const map=mkMap('map');
+map.getContainer().querySelector('.leaflet-control-layers').parentElement.style.marginBottom='150px';
+const me=L.circleMarker([0,0],{radius:9,color:'#fff',weight:3,fillColor:'#e0412b',fillOpacity:1});
+const meAcc=L.circle([0,0],{radius:0,color:'#e0412b',weight:1,fillOpacity:.08});
+let trail=L.layerGroup().addTo(map),liveLine=null,follow=true,lastFix=null;
+map.on('dragstart',()=>follow=false);
+
+/* ---------- 記録 ---------- */
+let cur=load(K.cur,null); // {mode,start,segs,acc,since}
+let watchId=null,wake=null,timer=null;
+const moving=()=>cur?cur.acc+(cur.since?Date.now()-cur.since:0):0;
+const curDist=()=>cur?segDist(cur.segs):0;
+
+function setMode(m){cfg.mode=m;save(K.cfg,cfg);document.querySelectorAll('.modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m))}
+document.querySelectorAll('.modes button').forEach(b=>b.onclick=()=>{if(cur){cur.mode=b.dataset.mode;save(K.cur,cur)}setMode(b.dataset.mode);hud()});
+
+function ctrl(){
+  const c=$('#ctrl');
+  if(!cur) c.innerHTML='<button class="go" id="bStart">スタート</button>';
+  else if(cur.since) c.innerHTML='<button class="pause" id="bPause">一時停止</button><button class="stop" id="bStop">終了</button>';
+  else c.innerHTML='<button class="go" id="bResume">再開</button><button class="stop" id="bStop">終了</button>';
+  c.querySelector('#bStart')?.addEventListener('click',start);
+  c.querySelector('#bPause')?.addEventListener('click',pause);
+  c.querySelector('#bResume')?.addEventListener('click',resume);
+  c.querySelector('#bStop')?.addEventListener('click',stop);
+  $('#hState').textContent=!cur?'待機中':cur.since?'記録中':'一時停止';
+  $('#hState').className=cur&&cur.since?'live':'';
+}
+function hud(){
+  const d=curDist(),t=moving();
+  $('#hDist').textContent=km(d);$('#hTime').textContent=fmtT(t);$('#hPace').textContent=fmtP(t,d);
+  $('#hSteps').textContent=steps(d,cur?cur.mode:cfg.mode).toLocaleString();
+}
+function drawTrail(){
+  trail.clearLayers();liveLine=null;if(!cur)return;
+  cur.segs.forEach((s,i)=>{const l=L.polyline(s.map(p=>[p[0],p[1]]),{color:'#e0412b',weight:6,opacity:.9}).addTo(trail);if(i===cur.segs.length-1)liveLine=l});
+}
+async function keepAwake(){try{if('wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cur&&cur.since)keepAwake()});
+
+function start(){
+  if(!navigator.geolocation&&!SIM){toast('この端末では位置情報が使えません');return}
+  cur={mode:cfg.mode,start:Date.now(),segs:[[]],acc:0,since:Date.now()};
+  if(lastFix&&lastFix.acc<=35)cur.segs[0].push([lastFix.lat,lastFix.lng,Date.now()]);
+  save(K.cur,cur);drawTrail();ctrl();keepAwake();tick();follow=true;
+}
+function pause(){cur.acc+=Date.now()-cur.since;cur.since=null;save(K.cur,cur);ctrl();hud()}
+function resume(){cur.since=Date.now();cur.segs.push([]);save(K.cur,cur);drawTrail();ctrl();keepAwake()}
+async function stop(){
+  if(cur.since)pause();
+  const d=curDist();
+  if(d<20){if(!await ask('距離がほとんど記録されていません。この記録を破棄しますか？','破棄する')){return}cur=null;localStorage.removeItem(K.cur);drawTrail();ctrl();hud();return}
+  if(!await ask(`${km(d)} km の記録を保存して終了しますか？`,'保存して終了'))return;
+  const r={id:String(cur.start),mode:cur.mode,start:cur.start,end:Date.now(),segs:cur.segs.filter(s=>s.length>1),dist:d,moving:cur.acc,memo:''};
+  runs.unshift(r);save(K.runs,runs);cur=null;localStorage.removeItem(K.cur);
+  if(wake){wake.release();wake=null}
+  drawTrail();ctrl();hud();toast('保存しました');openDetail(r.id);
+}
+function tick(){clearInterval(timer);timer=setInterval(()=>{if(cur)hud()},1000)}
+
+let lastSaved=0;
+function onPos(lat,lng,acc){
+  const first=!lastFix;lastFix={lat,lng,acc};
+  if(first){useBase(map,lat,lng);map.setView([lat,lng],17,{animate:false})}
+  if(Date.now()-lastSaved>30000){lastSaved=Date.now();cfg.last=[+lat.toFixed(4),+lng.toFixed(4)];save(K.cfg,cfg)}
+  me.setLatLng([lat,lng]).addTo(map);meAcc.setLatLng([lat,lng]).setRadius(acc).addTo(map);
+  const g=$('#gps');g.textContent=acc<=15?'GPS 良好':acc<=35?'GPS 普通':`GPS 弱い（±${Math.round(acc)}m）`;g.className='gps'+(acc>35?' bad':'');
+  if(follow)map.setView([lat,lng],Math.max(map.getZoom(),16),{animate:false});
+  if(!cur||!cur.since||acc>35)return;
+  const seg=cur.segs[cur.segs.length-1],now=Date.now(),p=[+lat.toFixed(6),+lng.toFixed(6),now];
+  const last=seg[seg.length-1];
+  if(last){const d=hav(last,p),dt=(now-last[2])/1000;if(d<4)return;if(dt>0&&d/dt>12)return}
+  seg.push(p);save(K.cur,cur);
+  if(liveLine)liveLine.addLatLng([p[0],p[1]]);else drawTrail();
+  hud();
+}
+const SIM=new URLSearchParams(location.search).has('sim');
+if(SIM){const c=(new URLSearchParams(location.search).get('sim')||'34.6851,135.8430').split(',').map(Number);let a=0;setInterval(()=>{a+=0.012;onPos(c[0]+0.004*Math.sin(a),c[1]+0.006*Math.cos(a)-0.006,8)},1000);toast('シミュレーションモード')}
+else if(navigator.geolocation){watchId=navigator.geolocation.watchPosition(p=>onPos(p.coords.latitude,p.coords.longitude,p.coords.accuracy),e=>{const g=$('#gps');g.textContent=e.code===1?'位置情報が許可されていません':'GPS を取得できません';g.className='gps bad'},{enableHighAccuracy:true,maximumAge:0,timeout:20000})}
+$('#recenter').onclick=()=>{follow=true;if(lastFix)map.setView([lastFix.lat,lastFix.lng],17)};
+
+/* ---------- 詳細 ---------- */
+let dmap=null,dLayer=null,curId=null;
+function splits(r){
+  const out=[];let acc=0,t0=null,next=1000,lastT=null,movT=0;
+  for(const s of r.segs){for(let i=1;i<s.length;i++){const d=hav(s[i-1],s[i]),dt=s[i][2]-s[i-1][2];acc+=d;movT+=dt;
+    if(acc>=next){out.push(movT-(t0||0));t0=movT;next+=1000}}}
+  const rest=acc-(next-1000);if(rest>100)out.push({part:rest,ms:movT-(t0||0)});
+  return out;
+}
+const speedColor=f=>{const c=f<.5?[[79,127,174],[230,162,60],f*2]:[[230,162,60],[224,65,43],(f-.5)*2];const[a,b,x]=c;return `rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*x)).join()})`};
+function drawRoute(r){
+  dLayer.clearLayers();const all=[];
+  const sp=[];r.segs.forEach(s=>{for(let i=1;i<s.length;i++){const a=s[Math.max(0,i-3)],b=s[Math.min(s.length-1,i+2)];const dt=(b[2]-a[2])/1000;sp.push(dt>0?segDist([s.slice(Math.max(0,i-3),Math.min(s.length,i+3))])/dt:0)}});
+  const sorted=[...sp].sort((a,b)=>a-b),lo=sorted[Math.floor(sorted.length*.1)]||0,hi=sorted[Math.floor(sorted.length*.9)]||1;
+  let k=0;
+  r.segs.forEach(s=>{for(let i=1;i<s.length;i++){const f=hi>lo?Math.min(1,Math.max(0,(sp[k]-lo)/(hi-lo))):.5;k++;
+    L.polyline([[s[i-1][0],s[i-1][1]],[s[i][0],s[i][1]]],{color:speedColor(f),weight:6,opacity:.95,lineCap:'round'}).addTo(dLayer)}
+    s.forEach(p=>all.push([p[0],p[1]]))});
+  const pin=(p,c,t)=>L.marker(p,{icon:L.divIcon({className:'pin',html:t,iconSize:null}),interactive:false}).addTo(dLayer).getElement().style.background=c;
+  if(all.length){useBase(dmap,all[0][0],all[0][1]);pin(all[0],'#2f6b3f','S');pin(all[all.length-1],'#e0412b','G');dmap.fitBounds(all,{padding:[30,30]})}
+}
+function openDetail(id){
+  const r=runs.find(x=>x.id===id);if(!r)return;curId=id;
+  $('#detail').classList.add('on');
+  if(!dmap){dmap=mkMap('dmap');dLayer=L.layerGroup().addTo(dmap);L.control.zoom({position:'topright'}).addTo(dmap)}
+  setTimeout(()=>{dmap.invalidateSize();drawRoute(r)},30);
+  const sp=splits(r),max=Math.max(...sp.map(x=>typeof x==='number'?x:x.ms*1000/x.part),1);
+  $('#dBody').innerHTML=`
+    <div class="small">${r.sample?'<span class="tag s">サンプル</span>':''}<span class="tag ${r.mode}">${MODE[r.mode]}</span> ${fmtD(r.start)}</div>
+    <div style="margin:6px 0 14px"><span class="num" style="font-size:56px;line-height:1">${km(r.dist)}</span> <b>km</b></div>
+    <div class="grid">
+      <div><b class="num">${fmtT(r.moving)}</b><span>時間</span></div>
+      <div><b class="num">${fmtP(r.moving,r.dist)}</b><span>平均ペース /km</span></div>
+      <div><b class="num">${steps(r.dist,r.mode).toLocaleString()}</b><span>歩数（推定）</span></div>
+    </div>
+    <div class="legend">遅い<i></i>速い　線の色はペース</div>
+    ${sp.length?`<section><h2>1kmごとのペース</h2><div class="bars">${sp.map((x,i)=>{const ms=typeof x==='number'?x:x.ms*1000/x.part;const lbl=typeof x==='number'?`${i+1} km`:`${(x.part/1000).toFixed(1)} km`;return `<div class="bar"><span>${lbl}</span><div class="t"><i class="${r.mode==='walk'?'w':''}" style="width:${Math.round(ms/max*100)}%"></i></div><span>${fmtP(ms,1000)}</span></div>`}).join('')}</div></section>`:''}
+    <section><h2>メモ</h2><form class="form" id="memoF"><textarea id="memo" rows="3" placeholder="体調、天気、コースの感想など"></textarea><div class="row"><button class="btn p" type="submit">メモを保存</button><button class="btn" type="button" id="gpx">GPX で書き出す</button><button class="btn d" type="button" id="del">削除</button></div></form></section>`;
+  $('#memo').value=r.memo||'';
+  $('#memoF').onsubmit=e=>{e.preventDefault();r.memo=$('#memo').value;save(K.runs,runs);toast('メモを保存しました');renderHist()};
+  $('#gpx').onclick=()=>dl(`walk-${dkey(r.start)}.gpx`,toGPX(r),'application/gpx+xml');
+  $('#del').onclick=async()=>{if(!await ask('この記録を削除しますか？元に戻せません。','削除する'))return;runs=runs.filter(x=>x.id!==r.id);save(K.runs,runs);closeDetail();renderAll();toast('削除しました')};
+  $('#dBody').scrollTop=0;
+}
+function closeDetail(){$('#detail').classList.remove('on');curId=null}
+$('#dClose').onclick=closeDetail;
+const toGPX=r=>`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="naramichi" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${esc(MODE[r.mode]+' '+fmtD(r.start))}</name>${r.segs.map(s=>`<trkseg>${s.map(p=>`<trkpt lat="${p[0]}" lon="${p[1]}"><time>${new Date(p[2]).toISOString()}</time></trkpt>`).join('')}</trkseg>`).join('')}</trk></gpx>`;
+const dl=(name,text,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
+
+/* ---------- 履歴 ---------- */
+function thumb(r){
+  const pts=r.segs.flat();if(pts.length<2)return '<svg viewBox="0 0 64 64"></svg>';
+  const c=Math.cos(rad(pts[0][0]));let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  const P=pts.map(p=>{const x=p[1]*c,y=-p[0];x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);return[x,y]});
+  const s=52/Math.max(x1-x0,y1-y0,1e-9),ox=(64-(x1-x0)*s)/2,oy=(64-(y1-y0)*s)/2;
+  const d=P.map((p,i)=>(i?'L':'M')+((p[0]-x0)*s+ox).toFixed(1)+' '+((p[1]-y0)*s+oy).toFixed(1)).join('');
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="${d}" fill="none" stroke="${r.mode==='walk'?'#9c6b3a':r.mode==='jog'?'#4f7fae':'#e0412b'}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+}
+const weekStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()};
+function renderHist(){
+  const all=runs.reduce((s,r)=>s+r.dist,0),now=new Date(),mStart=new Date(now.getFullYear(),now.getMonth(),1).getTime();
+  const month=runs.filter(r=>r.start>=mStart).reduce((s,r)=>s+r.dist,0),wk=runs.filter(r=>r.start>=weekStart(Date.now())).reduce((s,r)=>s+r.dist,0);
+  $('#histCount').textContent=runs.length?`${runs.length} 回`:'';
+  $('#tot').innerHTML=[['今週',wk],['今月',month],['累計',all]].map(([l,v])=>`<div><b class="num">${(v/1000).toFixed(1)}</b><span class="small">${l} km</span></div>`).join('');
+  const ws=[];for(let i=7;i>=0;i--){const s=weekStart(Date.now())-i*7*864e5;const rs=runs.filter(r=>r.start>=s&&r.start<s+7*864e5);ws.push({s,walk:rs.filter(r=>r.mode==='walk').reduce((a,r)=>a+r.dist,0),run:rs.filter(r=>r.mode!=='walk').reduce((a,r)=>a+r.dist,0)})}
+  const mx=Math.max(...ws.map(w=>w.walk+w.run),1000);
+  $('#weeks').innerHTML=ws.map(w=>{const d=new Date(w.s);return `<div class="bar"><span>${d.getMonth()+1}/${d.getDate()}〜</span><div class="t" style="display:flex"><i class="w" style="width:${w.walk/mx*100}%;border-radius:6px 0 0 6px"></i><i style="width:${w.run/mx*100}%;border-radius:0 6px 6px 0"></i></div><span>${((w.walk+w.run)/1000).toFixed(1)}</span></div>`}).join('')+'<p class="small" style="margin:4px 0 0"><span class="tag">散歩</span><span class="tag run">ジョグ・ラン</span></p>';
+  $('#list').innerHTML=runs.length?runs.map(r=>`<button class="item" data-id="${esc(r.id)}">${thumb(r)}<div><div class="d">${r.sample?'<span class="tag s">サンプル</span>':''}<span class="tag ${r.mode}">${MODE[r.mode]}</span>${fmtD(r.start)}</div><div class="small">${fmtT(r.moving)} ・ ${fmtP(r.moving,r.dist)}/km${r.memo?' ・ '+esc(r.memo.slice(0,20)):''}</div></div><div style="text-align:right"><span class="num k">${km(r.dist)}</span><div class="small">km</div></div></button>`).join('')
+    :'<div class="empty"><p><b>まだ記録がありません</b></p><p class="small">「記録」タブでスタートを押して歩いてみましょう。<br>見た目を試したい場合はサンプルを入れられます。</p><button class="btn p" id="sample2">サンプルを追加</button></div>';
+  document.querySelectorAll('.item').forEach(b=>b.onclick=()=>openDetail(b.dataset.id));
+  $('#sample2')?.addEventListener('click',addSample);
+}
+
+/* ---------- 目標 ---------- */
+function renderGoal(){
+  const t=new Date(cfg.date+'T00:00:00'),today=new Date();today.setHours(0,0,0,0);
+  const days=Math.round((t-today)/864e5);
+  $('#raceName').textContent=`${cfg.name} まで`;$('#days').textContent=isNaN(days)?'--':Math.max(days,0);
+  $('#raceDate').textContent=isNaN(t)?'':`${t.getFullYear()}年${t.getMonth()+1}月${t.getDate()}日（${'日月火水木金土'[t.getDay()]}）・約${Math.max(0,Math.floor(days/7))}週間`;
+  const byDay={};runs.forEach(r=>{const k=dkey(r.start);byDay[k]=(byDay[k]||0)+r.dist});
+  const end=new Date(today);end.setDate(end.getDate()+(6-(end.getDay()+6)%7));
+  const cells=[];for(let i=16*7-1;i>=0;i--){const d=new Date(end);d.setDate(d.getDate()-i);const k=dkey(d),v=byDay[k]||0,fut=d>today;
+    cells.push(`<i class="${fut?'':v>=5000?'l3':v>=2500?'l2':v>0?'l1':''}${k===dkey(today)?' today':''}" title="${d.getMonth()+1}/${d.getDate()} ${(v/1000).toFixed(1)}km" style="${fut?'opacity:.3':''}"></i>`)}
+  $('#cal').innerHTML=cells.join('');
+  let st=0;const d=new Date(today);if(!byDay[dkey(d)])d.setDate(d.getDate()-1);while(byDay[dkey(d)]){st++;d.setDate(d.getDate()-1)}
+  $('#streak').textContent=st;
+  const best=m=>runs.filter(m).reduce((a,r)=>Math.max(a,r.dist),0);
+  const anyBest=best(()=>true),runBest=best(r=>r.mode!=='walk');
+  const week=runs.filter(r=>r.start>=today.getTime()-6*864e5),wDays=new Set(week.map(r=>dkey(r.start))).size;
+  const S=[
+    ['毎日歩く習慣をつける','1週間で5日以上歩く',Math.min(1,wDays/5),`今週 ${wDays}/5 日`],
+    ['30〜40分続けて歩く','一度に 3km 歩く',Math.min(1,anyBest/3000),`最長 ${km(anyBest)} km`],
+    ['5km を走りきる','ジョグ・ランで 5km',Math.min(1,runBest/5000),`最長 ${km(runBest)} km`],
+    ['10km を走る','ジョグ・ランで 10km',Math.min(1,runBest/10000),''],
+    ['ハーフマラソンの距離','ジョグ・ランで 21.1km',Math.min(1,runBest/21097),''],
+    ['フルマラソン完走へ','30km走 → 本番 42.195km',Math.min(1,runBest/30000),'']];
+  const nowI=S.findIndex(s=>s[2]<1);
+  $('#steps').innerHTML=S.map((s,i)=>`<div class="step ${s[2]>=1?'done':''} ${i===nowI?'now':''}"><div><b>${s[0]}</b><span class="small">${s[1]}${s[3]&&i<=nowI?' ・ '+s[3]:''}</span>${i===nowI?`<div class="pg"><i style="width:${Math.round(s[2]*100)}%"></i></div>`:''}</div></div>`).join('');
+  $('#cName').value=cfg.name;$('#cDate').value=cfg.date;$('#cWalk').value=cfg.walk;$('#cRun').value=cfg.run;
+}
+$('#cfgForm').onsubmit=e=>{e.preventDefault();cfg.name=$('#cName').value.trim()||'奈良マラソン';cfg.date=$('#cDate').value||cfg.date;cfg.walk=+$('#cWalk').value||70;cfg.run=+$('#cRun').value||100;save(K.cfg,cfg);renderAll();toast('設定を保存しました')};
+$('#exp').onclick=()=>dl(`naramichi-backup-${dkey(Date.now())}.json`,JSON.stringify({v:1,runs,cfg}),'application/json');
+$('#imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!Array.isArray(j.runs))throw 0;
+  const ids=new Set(runs.map(r=>r.id));const add=j.runs.filter(r=>r&&r.id&&Array.isArray(r.segs)&&!ids.has(r.id));runs=[...runs,...add].sort((a,b)=>b.start-a.start);save(K.runs,runs);renderAll();toast(`${add.length} 件読み込みました`)}catch(_){toast('読み込めないファイルです')}e.target.value=''};
+
+/* ---------- サンプル ---------- */
+function addSample(){
+  const base=[34.6851,135.8430],out=[];
+  [[1,'walk',3.2,1.35],[2,'walk',4.1,1.4],[3,'jog',2.6,2.3],[5,'walk',5.0,1.38],[6,'jog',3.4,2.4],[8,'walk',2.4,1.3]].forEach(([ago,mode,dkm,v],j)=>{
+    const st=new Date();st.setDate(st.getDate()-ago);st.setHours(7,10+j*3,0,0);
+    const rx=.0025+dkm*.0009,ry=rx*.8,n=Math.round(dkm*1000/12),seg=[];let t=st.getTime(),prev=null,ph=j*1.3;
+    for(let i=0;i<=n;i++){const a=ph+i/n*Math.PI*2,w=Math.sin(a*3+j)*.0006;const p=[+(base[0]+ry*Math.sin(a)+w).toFixed(6),+(base[1]+rx*Math.cos(a)-rx+.003*j%0.004).toFixed(6)];
+      if(prev)t+=hav(prev,p)/(v*(0.85+0.3*Math.abs(Math.sin(i/9))))*1000;seg.push([p[0],p[1],Math.round(t)]);prev=p}
+    const d=segDist([seg]);out.push({id:'sample-'+st.getTime(),sample:true,mode,start:st.getTime(),end:Math.round(t),segs:[seg],dist:d,moving:Math.round(t)-st.getTime(),memo:''})});
+  runs=[...runs.filter(r=>!r.sample),...out].sort((a,b)=>b.start-a.start);save(K.runs,runs);renderAll();toast('サンプルを追加しました（奈良公園周辺）');
+}
+$('#sample').onclick=addSample;
+
+/* ---------- 画面切替 ---------- */
+function go(v){
+  document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
+  document.querySelectorAll('nav button').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  if(v==='rec')setTimeout(()=>map.invalidateSize(),30);
+  if(v==='hist')renderHist();if(v==='goal')renderGoal();
+  if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{closeDetail();go(b.dataset.v)});
+function renderAll(){renderHist();renderGoal()}
+
+/* ---------- 起動 ---------- */
+setMode(cur?cur.mode:cfg.mode);
+if(cur&&cur.since){cur.segs.push([]);save(K.cur,cur);keepAwake()}
+drawTrail();ctrl();hud();tick();renderAll();
+go(['hist','goal'].includes(location.hash.slice(1))?location.hash.slice(1):'rec');
+if(cur)toast('記録を再開しました');
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
