@@ -75,7 +75,8 @@ section>h2{margin-bottom:12px}
 .band .small{color:#fff;opacity:.9}
 .tot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .tot div{background:var(--card);border-radius:14px;padding:12px}
-.tot b{display:block;font-size:26px;line-height:1.1}
+.tot b{display:block;font-size:26px;line-height:1.1;white-space:nowrap}
+.tot .small{display:block;line-height:1.35}
 .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;scrollbar-width:none}
 .chips button{flex:none;min-height:36px;padding:0 14px;border-radius:99px;background:var(--card);font-weight:700;font-size:14px;color:var(--sub)}
 .chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -88,6 +89,22 @@ section>h2{margin-bottom:12px}
 .key{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--sub);margin-top:8px}
 .key span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-right:4px;vertical-align:-1px}
 
+.mhead{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.mhead h2{flex:1;text-align:center}
+.mhead .btn{min-width:44px;padding:0 12px;font-size:20px}
+.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.month .wd{font-size:12px;text-align:center;color:var(--sub);font-weight:700}
+.month .wd:first-child{color:var(--red)}.month .wd:last-child{color:var(--blue,#2f6fb0)}
+.month button{min-height:56px;border-radius:10px;background:var(--card);display:grid;align-content:start;justify-items:center;gap:2px;padding:6px 2px;font-size:14px;font-weight:700}
+.month button.out{visibility:hidden}
+.month button.fut{opacity:.4}
+.month button.td{outline:2px solid var(--red);outline-offset:-2px}
+.month button.sel{background:var(--ink);color:var(--bg)}
+.month button.has{background:light-dark(#fde6e1,#3a1f1a)}
+.month button.sel.has{background:var(--ink)}
+.month .dots{display:flex;gap:2px;height:7px}
+.month .dots i{width:7px;height:7px;border-radius:50%}
+.month small{font-family:var(--num);font-size:12px;line-height:1;font-weight:700}
 .list{display:grid;gap:10px}
 .item{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:10px 14px 10px 10px;text-align:left;width:100%}
 .item>svg,.item>.ph{width:64px;height:64px;background:var(--bg);border-radius:10px}
@@ -188,8 +205,10 @@ section>h2{margin-bottom:12px}
     <header><h1>履歴</h1><button class="btn p" id="addManual">＋ 手入力</button></header>
     <div class="chips" id="filter" role="group" aria-label="種類で絞り込み"></div>
     <div class="tot" id="tot"></div>
+    <section><div class="mhead"><button class="btn" id="mPrev" aria-label="前の月">‹</button><h2 id="mTitle"></h2><button class="btn" id="mNext" aria-label="次の月">›</button></div>
+      <div class="month" id="month"></div><p class="small" id="mSum" style="margin:8px 0 0"></p></section>
     <section><h2>週ごとの運動時間</h2><div class="bars" id="weeks"></div><div class="key" id="wkey"></div></section>
-    <section><h2>記録一覧</h2><div class="list" id="list"></div></section>
+    <section id="listSec"><div class="mhead" style="justify-content:space-between"><h2 id="listTitle">記録一覧</h2><button class="btn" id="dayClear" hidden>すべて表示</button></div><div class="list" id="list"></div></section>
   </div>
 </main>
 
@@ -562,22 +581,48 @@ function thumb(r){
   return `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="${d}" fill="none" stroke="${TYPES[r.mode].c}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 const weekStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()};
+/* 月のカレンダー */
+let calM=(()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),1)})(),selDay=null;
+function renderMonth(rs){
+  const y=calM.getFullYear(),m=calM.getMonth(),first=new Date(y,m,1),days=new Date(y,m+1,0).getDate(),td=dkey(Date.now()),t0=today0();
+  $('#mTitle').textContent=`${y}年${m+1}月`;
+  const by={};rs.forEach(r=>{const k=dkey(r.start);(by[k]=by[k]||[]).push(r)});
+  let h=[...WD].map(w=>`<div class="wd">${w}</div>`).join('');
+  for(let i=0;i<first.getDay();i++)h+='<button class="out" tabindex="-1" aria-hidden="true"></button>';
+  let nDays=0,dist=0,ms=0;
+  for(let d=1;d<=days;d++){const k=dkey(new Date(y,m,d)),a=by[k]||[];
+    if(a.length){nDays++;dist+=a.reduce((s,r)=>s+r.dist,0);ms+=a.reduce((s,r)=>s+r.moving,0)}
+    const kmv=a.reduce((s,r)=>s+r.dist,0),min=Math.round(a.reduce((s,r)=>s+r.moving,0)/60000),types=[...new Set(a.map(r=>r.mode))];
+    h+=`<button data-d="${k}" class="${a.length?'has':''}${k===td?' td':''}${k===selDay?' sel':''}${new Date(y,m,d)>t0?' fut':''}" aria-label="${m+1}月${d}日 ${a.length?a.length+'件':'記録なし'}">${d}<span class="dots">${types.map(t=>`<i style="background:${TYPES[t].c}"></i>`).join('')}</span><small>${a.length?(kmv>=50?(kmv/1000).toFixed(1):min+'分'):''}</small></button>`}
+  $('#month').innerHTML=h;
+  $('#mSum').textContent=`この月は ${nDays} 日運動 ・ ${(dist/1000).toFixed(1)} km ・ ${fmtMin(ms)}。日付を押すとその日の記録が下に出ます。`;
+  $('#month').querySelectorAll('button[data-d]').forEach(b=>b.onclick=()=>{selDay=selDay===b.dataset.d?null:b.dataset.d;renderHist();if(selDay)$('#listSec').scrollIntoView({behavior:'smooth',block:'start'})});
+  const now=new Date();$('#mNext').disabled=y>now.getFullYear()||(y===now.getFullYear()&&m>=now.getMonth());$('#mNext').style.opacity=$('#mNext').disabled?.3:1;
+}
+$('#mPrev').onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()-1,1);selDay=null;renderHist()};
+$('#mNext').onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()+1,1);selDay=null;renderHist()};
+$('#dayClear').onclick=()=>{selDay=null;renderHist()};
+{let sx=null;const el=$('#month');el.addEventListener('touchstart',e=>sx=e.touches[0].clientX,{passive:true});el.addEventListener('touchend',e=>{if(sx===null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>60)(dx>0?$('#mPrev'):$('#mNext')).click()})}
 function renderHist(){
   const used=Object.keys(TYPES).filter(k=>runs.some(r=>r.mode===k));
   if(filt!=='all'&&!used.includes(filt))filt='all';
   $('#filter').innerHTML=used.length>1?[['all','すべて'],...used.map(k=>[k,TYPES[k].n])].map(([k,n])=>`<button data-f="${k}" aria-pressed="${k===filt}">${n}</button>`).join(''):'';
   $('#filter').querySelectorAll('button').forEach(b=>b.onclick=()=>{filt=b.dataset.f;renderHist()});
   const rs=runs.filter(r=>filt==='all'||r.mode===filt);
+  renderMonth(rs);
+  const shown=selDay?rs.filter(r=>dkey(r.start)===selDay):rs;
+  $('#dayClear').hidden=!selDay;
+  $('#listTitle').textContent=selDay?(()=>{const d=new Date(selDay+'T00:00:00');return `${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）の記録`})():'記録一覧';
   const now=new Date(),mS=new Date(now.getFullYear(),now.getMonth(),1).getTime(),wS=weekStart(Date.now());
   const sum=(a,f)=>a.reduce((s,r)=>s+f(r),0);
   const wk=rs.filter(r=>r.start>=wS),mo=rs.filter(r=>r.start>=mS);
-  $('#tot').innerHTML=[['今週',wk],['今月',mo],['累計',rs]].map(([l,a])=>`<div><b class="num">${(sum(a,r=>r.dist)/1000).toFixed(1)}<small style="font-size:14px"> km</small></b><span class="small">${l} ・ ${fmtMin(sum(a,r=>r.moving))}</span></div>`).join('');
+  $('#tot').innerHTML=[['今週',wk],['今月',mo],['累計',rs]].map(([l,a])=>`<div><b class="num">${(sum(a,r=>r.dist)/1000).toFixed(1)}<small style="font-size:14px"> km</small></b><span class="small">${l}<br>${fmtMin(sum(a,r=>r.moving))}</span></div>`).join('');
   const ws=[];for(let i=7;i>=0;i--){const s=wS-i*7*864e5;const w=rs.filter(r=>r.start>=s&&r.start<s+7*864e5);const by={};w.forEach(r=>by[r.mode]=(by[r.mode]||0)+r.moving);ws.push({s,by,t:sum(w,r=>r.moving)})}
   const mx=Math.max(...ws.map(w=>w.t),cfg.week*60000||1,3600000);
   $('#weeks').innerHTML=ws.map(w=>{const d=new Date(w.s);return `<div class="bar"><span>${d.getMonth()+1}/${d.getDate()}〜</span><div class="t">${Object.keys(w.by).map(k=>`<i style="width:${w.by[k]/mx*100}%;background:${TYPES[k].c}"></i>`).join('')}</div><span>${Math.round(w.t/60000)}分</span></div>`}).join('');
   $('#wkey').innerHTML=used.map(k=>`<span style="--c:${TYPES[k].c}">${TYPES[k].n}</span>`).join('');
-  $('#list').innerHTML=rs.length?rs.map(r=>{const T=TYPES[r.mode];return `<button class="item" data-id="${esc(r.id)}">${thumb(r)}<div><div class="d">${r.sample?'<span class="tag">サンプル</span>':''}${tag(r.mode)}${fmtD(r.start)}</div><div class="small">${fmtT(r.moving)}${r.dist?' ・ '+(T.speed?fmtV(r.moving,r.dist)+' km/h':fmtP(r.moving,r.dist)+'/km'):''}${r.memo?' ・ '+esc(r.memo.slice(0,20)):''}</div></div><div style="text-align:right">${r.dist?`<span class="num k">${km(r.dist)}</span><div class="small">km</div>`:`<span class="num k">${Math.round(r.moving/60000)}</span><div class="small">分</div>`}</div></button>`}).join('')
-    :'<div class="empty"><p><b>まだ記録がありません</b></p><p class="small">「記録」タブで種類を選んでスタート。<br>記録し忘れた分は「＋ 手入力」から入れられます。</p><button class="btn" id="sample2">サンプルを追加して試す</button></div>';
+  $('#list').innerHTML=shown.length?shown.map(r=>{const T=TYPES[r.mode];return `<button class="item" data-id="${esc(r.id)}">${thumb(r)}<div><div class="d">${r.sample?'<span class="tag">サンプル</span>':''}${tag(r.mode)}${fmtD(r.start)}</div><div class="small">${fmtT(r.moving)}${r.dist?' ・ '+(T.speed?fmtV(r.moving,r.dist)+' km/h':fmtP(r.moving,r.dist)+'/km'):''}${r.memo?' ・ '+esc(r.memo.slice(0,20)):''}</div></div><div style="text-align:right">${r.dist?`<span class="num k">${km(r.dist)}</span><div class="small">km</div>`:`<span class="num k">${Math.round(r.moving/60000)}</span><div class="small">分</div>`}</div></button>`}).join('')
+    :selDay?'<div class="empty"><p class="small" style="margin:0">この日は記録がありません。</p></div>':'<div class="empty"><p><b>まだ記録がありません</b></p><p class="small">「記録」タブで種類を選んでスタート。<br>記録し忘れた分は「＋ 手入力」から入れられます。</p><button class="btn" id="sample2">サンプルを追加して試す</button></div>';
   document.querySelectorAll('.item').forEach(b=>b.onclick=()=>openDetail(b.dataset.id));
   $('#sample2')?.addEventListener('click',addSample);
 }
